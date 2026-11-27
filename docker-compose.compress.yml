@@ -1,0 +1,20 @@
+# Image-compression sidecar for rred. See https://github.com/rredtech/rred-compress.
+#   docker compose -f docker-compose.yml -f docker-compose.compress.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.compress.yml run --rm rred-compress run --once
+services:
+  rred-compress:
+    build: https://github.com/rredtech/rred-compress.git
+    image: ghcr.io/rredtech/rred-compress:latest
+    restart: unless-stopped
+    user: "1000:1000"
+    # Podman only: must match rred, or the two cannot share files in rred-data.
+    # userns_mode: "keep-id:uid=1000,gid=1000"
+    init: true
+    depends_on: [rred]
+    volumes:
+      - rred-data:/data
+    environment:
+      COMPRESS_FORMAT: webp
+      COMPRESS_MAX_SIDE: "1920"
+    cpus: "1.0"
+    mem_limit: 256m

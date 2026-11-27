@@ -1,0 +1,61 @@
+# Environment overrides use RRED_ and __ for nesting.
+# Example: RRED_CACHE__RETENTION_DAYS=7
+
+# Optional public URL for media links.
+# public_base_url: https://rred.example.com
+
+# Optional feed API token (/media remains public).
+# api_token: change-me
+
+include_nsfw: true
+default_limit: 50
+
+# Subreddits to fetch on a schedule.
+subs:
+  - homelab
+  - name: selfhosted
+    sorts: [hot, new, "top:week"]
+    interval_min: 60
+
+schedule:
+  default_sorts: [hot, new]
+  default_interval_min: 30
+  jitter_s: 60
+  max_backoff_min: 360
+  prune_interval_min: 60
+
+on_demand:
+  enabled: true
+  ttl_min: 30
+  expire_days: 7
+  max_new_per_hour: 20
+
+cache:
+  retention_days: 14
+  max_items_per_feed: 500
+  dedupe_reposts: true
+
+media:
+  mode: local # local files or original links
+  max_width: 1080 # 0 keeps full-size images
+  prefer_webp: true
+  download_videos: false
+  max_file_mb: 50
+  max_total_gb: 5
+  concurrency: 3
+  retry_failed_after_h: 24
+
+fetch:
+  # Tried in order.
+  strategies: [browser, solver, cookies]
+  # solver_url: http://byparr:8191
+  # cookies_file: /config/cookies.txt
+  # proxy: http://user:pass@host:port
+  max_posts: 50
+  min_delay_s: 4
+  page_timeout_s: 30
+  strategy_cooldown_min: 10
+  recycle_after: 200
+  # channel: chrome
+  # headless: true
+  # user_agent: null

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rred"
+version = "0.1.0"
+description = "Self-hosted feed cache exposing JSON, RSS and Atom feeds"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "patchright==1.64.4",
+    "fastapi>=0.165.0",
+    "uvicorn>=0.54.0",
+    "typer>=0.29.3",
+    "httpx>=0.29.0",
+    "selectolax>=1.0.2",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "pyyaml>=6.0.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9.2.0", "feedparser>=6.0.14"]
+
+[project.scripts]
+rred = "rred.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><title>r/testsub</title></head>
+<body>
+<shreddit-app>
+<reddit-page-data data='{"subreddit":{"id":"t5_test","isNsfw":false,"prefixedName":"r/TestSub","isQuarantined":false,"name":"TestSub","communityIcon":"https://styles.redditmedia.com/t5_test/styles/communityIcon_abc.png?width=128&amp;s=1"}}'></reddit-page-data>
+<div style="--small-banner: url('https://styles.redditmedia.com/t5_test/styles/bannerBackgroundImage_xyz.png?width=1448&amp;s=2'); --large-banner: none"></div>
+<shreddit-subreddit-header name="testsub" subreddit-id="t5_test" display-name="The Test Subreddit"
+  prefixed-name="r/testsub" description="A place for tests &amp; fixtures.
+
+Second paragraph." weekly-active-users="12345" weekly-contributions="678"></shreddit-subreddit-header>
+<shreddit-post id="t3_img001" permalink="/r/testsub/comments/img001/a_photo/" content-href="https://i.redd.it/aaa111.jpeg"
+  comment-count="12" created-timestamp="2026-11-27T14:49:53.986000+0000" domain="i.redd.it" post-title="A photo"
+  post-type="image" score="345" subreddit-name="testsub" subreddit-prefixed-name="r/testsub" author="alice"
+  author-id="t2_alice" subreddit-id="t5_test" upvote-ratio="0.97">
+  <shreddit-post-flair slot="post-flair"><span>OC</span></shreddit-post-flair>
+  <img class="post-background-image-filter" src="https://preview.redd.it/a-photo-v0-aaa111.jpeg?width=640&amp;s=bg">
+  <img class="i18n-post-media-img media-lightbox-img" src="https://i.redd.it/aaa111.jpeg"
+    srcset="https://preview.redd.it/a-photo-v0-aaa111.jpeg?width=320&amp;s=p320 320w, https://preview.redd.it/a-photo-v0-aaa111.jpeg?width=640&amp;s=p640 640w, https://preview.redd.it/a-photo-v0-aaa111.jpeg?width=1080&amp;s=p1080 1080w">
+</shreddit-post>
+
+<shreddit-post id="t3_gal002" permalink="/r/testsub/comments/gal002/gallery/" content-href="https://www.reddit.com/gallery/gal002"
+  comment-count="3" created-timestamp="2026-11-27T13:00:00.000000+0000" domain="reddit.com" post-title="Gallery post"
+  post-type="gallery" score="10" subreddit-name="testsub" author="bob">
+  <gallery-carousel>
+    <ul>
+      <li><img class="post-background-image-filter" src="https://preview.redd.it/x-v0-g1.jpeg?width=640">
+          <img class="media-lightbox-img" src="https://preview.redd.it/x-v0-g1.jpeg?width=640">
+          <img class="cursor-zoom-in" src="https://i.redd.it/g1.jpeg"></li>
+      <li><img class="post-background-image-filter" data-lazy-src="https://preview.redd.it/x-v0-g2.jpeg?width=640">
+          <img class="media-lightbox-img" data-lazy-src="https://preview.redd.it/x-v0-g2.jpeg?width=640">
+          <img class="cursor-zoom-in" src="https://i.redd.it/g2.jpeg"></li>
+      <li><img class="media-lightbox-img" data-lazy-src="https://preview.redd.it/x-v0-g3.jpeg?width=640"
+               data-lazy-srcset="https://preview.redd.it/x-v0-g3.jpeg?width=320 320w, https://preview.redd.it/x-v0-g3.jpeg?width=1080 1080w"></li>
+    </ul>
+  </gallery-carousel>
+</shreddit-post>
+
+<shreddit-post id="t3_vid003" permalink="/r/testsub/comments/vid003/video/" content-href="https://v.redd.it/vvv333"
+  comment-count="0" created-timestamp="2026-11-27T12:00:00.000000+0000" domain="v.redd.it" post-title="Video post"
+  post-type="video" score="1" subreddit-name="testsub" author="carol" nsfw="">
+  <shreddit-player src="https://v.redd.it/vvv333/HLSPlaylist.m3u8" poster="https://external-preview.redd.it/poster333.png"
+    preview="https://v.redd.it/vvv333/CMAF_96.mp4"
+    packaged-media-json='{"playbackMp4s":{"duration":5,"permutations":[{"source":{"dimensions":{"height":480,"width":270},"url":"https://packaged-media.redd.it/vvv333/480.mp4"}},{"source":{"dimensions":{"height":1080,"width":608},"url":"https://packaged-media.redd.it/vvv333/1080.mp4"}}]}}'></shreddit-player>
+</shreddit-post>
+
+<shreddit-post id="t3_txt004" permalink="/r/testsub/comments/txt004/text/" content-href="https://www.reddit.com/r/testsub/comments/txt004/text/"
+  comment-count="99" created-timestamp="2026-11-27T11:00:00.000000+0000" domain="self.testsub" post-title="Text &amp; stuff"
+  post-type="text" score="" subreddit-name="testsub" author="dave">
+  <shreddit-post-text-body slot="text-body">
+    <a slot="text-body"><div><div property="schema:articleBody"><p>Hello <b>world</b></p></div></div></a>
+  </shreddit-post-text-body>
+</shreddit-post>
+
+<shreddit-post id="t3_lnk005" permalink="/r/testsub/comments/lnk005/link/" content-href="https://example.com/article"
+  comment-count="5" created-timestamp="2026-11-27T10:00:00.000000+0000" domain="example.com" post-title="Link post"
+  post-type="link" score="50" subreddit-name="testsub" author="erin">
+  <img src="https://www.redditstatic.com/avatars/defaults/v2/avatar_default_3.png" alt="u/erin avatar">
+  <div slot="thumbnail"><img src="https://external-preview.redd.it/thumb005.jpeg?width=140"></div>
+</shreddit-post>
+
+<shreddit-post id="t3_xp006" permalink="/r/testsub/comments/xp006/crosspost/" content-href="/r/other/comments/orig/x/"
+  comment-count="1" created-timestamp="2026-11-27T09:00:00.000000+0000" domain="reddit.com" post-title="Crosspost"
+  post-type="crosspost" score="2" subreddit-name="testsub" author="frank">
+  <zoomable-img><img class="media-lightbox-img" src="https://i.redd.it/xp006.png"></zoomable-img>
+</shreddit-post>
+
+<faceplate-partial loading="lazy" src="/svc/shreddit/community-more-posts/hot/?after=dDNfeHAwMDY%3D&amp;name=testsub&amp;feedLength=6"></faceplate-partial>
+</shreddit-app>
+</body></html>

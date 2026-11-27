@@ -1,0 +1,37 @@
+# Podman only: uncomment (see README, "Rootless Docker / Podman").
+# podman-compose cannot combine its default pod with userns_mode.
+# x-podman:
+#   in_pod: false
+
+services:
+  rred:
+    # Podman only: map your user to the container's uid 1000.
+    # userns_mode: "keep-id:uid=1000,gid=1000"
+    build:
+      context: .
+      args:
+        BROWSER: chrome # use "chromium" on arm64
+    image: ghcr.io/rredtech/rred:latest
+    restart: unless-stopped
+    ports:
+      - "18765:18765"
+    volumes:
+      - ./config:/config:ro # config.yaml (+ optional cookies.txt / cookies.json)
+      # SELinux hosts (Fedora, RHEL): use ./config:/config:ro,z instead
+      - rred-data:/data # sqlite db, media cache, browser profiles
+    environment:
+      RRED_PUBLIC_BASE_URL: http://localhost:18765
+      # Enable after starting with `--profile solver`:
+      # RRED_FETCH__SOLVER_URL: http://byparr:8191
+    shm_size: 1gb
+
+  # Optional external page-rendering service (FlareSolverr-compatible API), used only as a fallback.
+  # Start with: docker compose --profile solver up -d
+  byparr:
+    image: ghcr.io/thephaseless/byparr:latest
+    profiles: [solver]
+    restart: unless-stopped
+    # Alternative: ghcr.io/flaresolverr/flaresolverr:latest (same API, port 8191)
+
+volumes:
+  rred-data:
