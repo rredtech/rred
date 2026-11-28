@@ -37,7 +37,7 @@ class SolverStrategy:
             raise Blocked(f"solver: {data.get('message') or data.get('status')}")
         return data.get("solution") or {}
 
-    async def fetch(self, url: str, max_posts: int, stop=None) -> tuple[str, str]:
+    async def fetch(self, url: str, max_posts: int, stop=None, kind: str = "listing") -> tuple[str, str]:
         sol = await self._solve(url)
         html, final = sol.get("response") or "", sol.get("url") or url
         check_page(html, final, self.name)
@@ -47,11 +47,14 @@ class SolverStrategy:
         try:
             await self.manager.drop_context(self.name)
             b_html, b_final = await self.manager.load(
-                self.name, url, max_posts, stop, cookies=cookies, user_agent=sol.get("userAgent"))
+                self.name, url, max_posts, stop, kind=kind, cookies=cookies, user_agent=sol.get("userAgent"))
             if classify(b_html, b_final) == PageState.OK:
                 return b_html, b_final
         except FetchError as e:
             log.info("solver session handoff failed (%s); paginating through solver", e)
+
+        if kind == "search":
+            return html, final
 
         # Fallback: follow pagination fragments through the solver itself.
         chunks = [html]

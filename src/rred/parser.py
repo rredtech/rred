@@ -1,7 +1,8 @@
-"""Parses shreddit (www.reddit.com) listing HTML. All Reddit selectors live here."""
+"""Parses shreddit (www.reddit.com) listing and search HTML. All Reddit selectors live here."""
 
 from __future__ import annotations
 
+import html as html_lib
 import json
 import re
 from datetime import datetime
@@ -11,6 +12,8 @@ from selectolax.lexbor import LexborHTMLParser, LexborNode
 from .models import BASE, Media, Post, SubInfo
 
 MORE_POSTS = "/svc/shreddit/community-more-posts/"
+SEARCH_UNIT = '[data-testid="search-post-unit"], [data-testid="search-post-with-content-preview"]'
+SEARCH_MARKER = 'data-testid="search-post-'
 
 
 class PageState:
@@ -31,6 +34,85 @@ def parse_listing(html: str) -> tuple[list[Post], str | None]:
         if post:
             posts.append(post)
     return posts, _next_url(tree)
+
+
+def parse_search(html: str) -> list[Post]:
+    """Post results of a search page. They carry no body or full media, only a preview line and thumbnail."""
+    posts, seen = [], set()
+    for node in LexborHTMLParser(html).css(SEARCH_UNIT):
+        post = parse_search_unit(node)
+        if post and post.id not in seen:
+            seen.add(post.id)
+            posts.append(post)
+    return posts
+
+
+def _tracking(node: LexborNode) -> dict:
+    for tracker in node.css("search-telemetry-tracker[data-faceplate-tracking-context]"):
+        try:
+            ctx = json.loads(tracker.attributes.get("data-faceplate-tracking-context") or "")
+        except ValueError:
+            continue
+        if isinstance(ctx, dict) and (ctx.get("post") or {}).get("id"):
+            return ctx
+    return {}
+
+
+def _counters(node: LexborNode) -> dict[str, int]:
+    out: dict[str, int] = {}
+    row = node.css_first("[data-testid='search-counter-row']")
+    for span in row.css("span") if row else []:
+        num = span.css_first("faceplate-number")
+        if not num:
+            continue
+        label = span.text(strip=True).lower()
+        key = "comments" if "comment" in label else "score" if "vote" in label else None
+        if key:
+            out.setdefault(key, _int(num.attributes.get("number")))
+    return out
+
+
+def parse_search_unit(node: LexborNode) -> Post | None:
+    ctx = _tracking(node)
+    post, sub, profile = ctx.get("post") or {}, ctx.get("subreddit") or {}, ctx.get("profile") or {}
+    pid = post.get("id") or ""
+    title_link = node.css_first("a[data-testid='post-title']") or node.css_first("a[data-testid='post-title-text']")
+    href = title_link.attributes.get("href") if title_link else None
+    if not pid.startswith("t3_") or not href:
+        return None
+    permalink = _abs(href) or ""
+    stamp = node.css_first("faceplate-timeago time")
+    created = _ts(stamp.attributes.get("datetime")) if stamp else 0
+    if not created:
+        timeago = node.css_first("faceplate-timeago")
+        created = _ts(timeago.attributes.get("ts")) if timeago else 0
+    preview = next((" ".join(a.text().split()) for a in node.css("search-telemetry-tracker a[href]")
+                    if a.attributes.get("href") == href and "data-testid" not in a.attributes
+                    and "aria-label" not in a.attributes), "")
+    thumb = node.css_first("faceplate-img[data-testid='search_post_thumbnail']")
+    thumb_src = thumb.attributes.get("src") if thumb else None
+    counts = _counters(node)
+    title = post.get("title") or (title_link.attributes.get("aria-label") or "")
+    m = re.match(r"/r/([^/]+)/", href)
+    return Post(
+        id=pid,
+        sub=sub.get("name") or (m.group(1) if m else ""),
+        title=title,
+        author=profile.get("name"),
+        permalink=permalink,
+        url=permalink,
+        domain=None,
+        post_type="search",
+        created_utc=created,
+        score=counts.get("score", 0),
+        comments=counts.get("comments", 0),
+        nsfw=bool(post.get("nsfw")),
+        spoiler=bool(post.get("spoiler")),
+        selftext_html=f"<p>{html_lib.escape(preview)}</p>" if preview else None,
+        author_id=profile.get("id"),
+        subreddit_id=sub.get("id"),
+        media=[Media("thumbnail", thumb_src)] if thumb_src else [],
+    )
 
 
 def parse_subreddit(html: str) -> SubInfo | None:
@@ -80,7 +162,7 @@ def _next_url(tree: LexborHTMLParser) -> str | None:
 
 
 def classify(html: str, final_url: str = "") -> str:
-    if "<shreddit-post " in html:
+    if "<shreddit-post " in html or SEARCH_MARKER in html:
         return PageState.OK
     if "/login" in final_url:
         return PageState.LOGIN

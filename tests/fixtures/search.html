@@ -1,0 +1,51 @@
+<html><head></head><body>
+<shreddit-app>
+<!-- Mirrors www.reddit.com/search/?type=posts markup: post units with a tracking context, counters and thumbnails. -->
+<link rel="stylesheet" data-testid="search-sdui-post-client-css" href="/x.css">
+
+<div class="mb-xs" data-testid="search-post-unit">
+  <search-telemetry-tracker data-faceplate-tracking-context="{&quot;action_info&quot;:{&quot;position&quot;:0,&quot;type&quot;:&quot;post&quot;},&quot;post&quot;:{&quot;id&quot;:&quot;t3_img001&quot;,&quot;nsfw&quot;:false,&quot;spoiler&quot;:false,&quot;title&quot;:&quot;A photo &amp; more&quot;},&quot;profile&quot;:{&quot;id&quot;:&quot;t2_alice&quot;,&quot;name&quot;:&quot;alice&quot;},&quot;subreddit&quot;:{&quot;id&quot;:&quot;t5_test&quot;,&quot;name&quot;:&quot;testsub&quot;,&quot;nsfw&quot;:false}}" click-events="search/click/post"><h2>
+    <a data-testid="post-title" href="/r/testsub/comments/img001/a_photo/" aria-label="A photo &amp; more">
+      <faceplate-screen-reader-content>A photo &amp; more</faceplate-screen-reader-content>
+    </a>
+  </h2></search-telemetry-tracker>
+  <div data-testid="sdui-post-unit">
+    <div><span>
+      <faceplate-hovercard label="r/testsub">
+        <search-telemetry-tracker data-faceplate-tracking-context="{&quot;action_info&quot;:{&quot;type&quot;:&quot;community&quot;},&quot;post&quot;:{&quot;id&quot;:&quot;t3_img001&quot;}}"><a href="/r/testsub/"><span>r/testsub</span></a></search-telemetry-tracker>
+      </faceplate-hovercard>
+      <span>·</span><faceplate-timeago format="narrow" ts="2026-11-21T02:21:50.000000+0000"><time datetime="2026-11-21T02:21:50.000Z">8d ago</time></faceplate-timeago>
+    </span></div>
+    <a data-testid="post-title-text" id="search-post-title-t3_img001" href="/r/testsub/comments/img001/a_photo/">A <span data-testid="post-title-query">photo</span> &amp; more</a>
+    <div data-testid="search-counter-row">
+      <span><faceplate-number number="2859" pretty="">2.9K</faceplate-number> votes</span><span>·</span><span><faceplate-number number="591" pretty="">591</faceplate-number> comments</span>
+    </div>
+  </div>
+  <search-telemetry-tracker data-faceplate-tracking-context="{&quot;action_info&quot;:{&quot;type&quot;:&quot;thumbnail&quot;},&quot;post&quot;:{&quot;id&quot;:&quot;t3_img001&quot;}}"><a aria-label="A photo thumbnail image" href="/r/testsub/comments/img001/a_photo/">
+    <faceplate-img alt="A photo" data-testid="search_post_thumbnail" src="https://preview.redd.it/thumb001.jpeg?width=140&amp;height=102&amp;s=abc"></faceplate-img>
+  </a></search-telemetry-tracker>
+</div>
+
+<div data-testid="search-post-with-content-preview">
+  <search-telemetry-tracker data-faceplate-tracking-context="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_new777&quot;,&quot;nsfw&quot;:true,&quot;spoiler&quot;:true,&quot;title&quot;:&quot;Compose secrets the wrong way&quot;},&quot;profile&quot;:{&quot;id&quot;:&quot;t2_bob&quot;,&quot;name&quot;:&quot;bob&quot;},&quot;subreddit&quot;:{&quot;id&quot;:&quot;t5_other&quot;,&quot;name&quot;:&quot;othersub&quot;}}" click-events="search/click/post"><h2>
+    <a data-testid="post-title" href="/r/othersub/comments/new777/compose_secrets/" aria-label="Compose secrets the wrong way"></a>
+  </h2></search-telemetry-tracker>
+  <div data-testid="sdui-post-unit">
+    <div><span><span>·</span><faceplate-timeago format="narrow" ts="2026-11-22T15:31:54.479000+0000"></faceplate-timeago></span></div>
+    <a data-testid="post-title-text" id="search-post-title-t3_new777" href="/r/othersub/comments/new777/compose_secrets/">Compose secrets the wrong way</a>
+    <search-telemetry-tracker data-faceplate-tracking-context="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_new777&quot;}}">
+      <a href="/r/othersub/comments/new777/compose_secrets/">
+        file-based secrets work on <b>standalone</b> Compose &lt;3
+      </a>
+    </search-telemetry-tracker>
+    <div data-testid="search-counter-row">
+      <span><faceplate-number number="149" pretty="">149</faceplate-number> votes</span><span>·</span><span><faceplate-number number="49" pretty="">49</faceplate-number> comments</span>
+    </div>
+  </div>
+</div>
+
+<div data-testid="search-post-unit">
+  <search-telemetry-tracker data-faceplate-tracking-context="{&quot;post&quot;:{&quot;id&quot;:&quot;t5_notapost&quot;}}"><a data-testid="post-title" href="/r/x/comments/y/"></a></search-telemetry-tracker>
+</div>
+</shreddit-app>
+</body></html>

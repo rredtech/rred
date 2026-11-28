@@ -103,6 +103,37 @@ def fetch(sub: str, sort: Annotated[list[str] | None, typer.Option("--sort", "-s
 
 
 @app.command()
+def search(query: str, sub: Annotated[str | None, typer.Option("--sub", help="Limit to subs: a or a+b.")] = None,
+           sort: Annotated[str, typer.Option("--sort", "-s", help="relevance, hot, top, new, comments")] = "relevance",
+           t: Annotated[str | None, typer.Option(help="hour, day, week, month, year, all")] = None,
+           limit: Annotated[int, typer.Option("--limit", "-n")] = 25):
+    """Search Reddit posts live and print them as JSON."""
+    from .feeds import post_dict
+    from .fetchers import FetchError
+    from .models import search_params
+
+    try:
+        q, sort, t = search_params(query, sort, t)
+        subs = parse_subs(sub.lower().removeprefix("r/")) if sub else []
+    except InvalidRequest as e:
+        _fail(str(e))
+
+    async def run():
+        svc = _service(cli=True)
+        try:
+            posts, _ = await svc.search(q, subs, sort, t, limit, svc.cfg.include_nsfw)
+        except FetchError as e:
+            typer.secho(f"search: {e}", fg="red", err=True)
+            return 1
+        finally:
+            await svc.close()
+        typer.echo(json.dumps([post_dict(p, "links", "") for p in posts], indent=2, ensure_ascii=False))
+        return 0
+
+    raise typer.Exit(asyncio.run(run()))
+
+
+@app.command()
 def feed(sub: str, sort: Annotated[str, typer.Option("--sort", "-s")] = "hot",
          t: Annotated[str | None, typer.Option(help="Time range for top/controversial.")] = None,
          fmt: Annotated[str, typer.Option("--format", "-f", help="json or rss")] = "json",

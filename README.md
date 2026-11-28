@@ -28,7 +28,17 @@ architecture, development and troubleshooting.
 
 ## Docker
 
-Requires Docker with Compose, or Podman.
+Requires Docker with Compose, or Podman. The quickest way is the interactive setup script. Run it in an empty
+directory: it asks a few questions, writes `docker-compose.yml` and `config/` there and starts the published images:
+
+```sh
+mkdir rred && cd rred
+curl -fsSL https://raw.githubusercontent.com/rredtech/rred/main/setup.sh | bash
+```
+
+See [Installation](docs/installation.md#quick-setup) to review the script first or pass options.
+
+Or, from a clone of this repository, set it up by hand:
 
 ```sh
 $EDITOR config/config.yaml
@@ -88,6 +98,7 @@ RRED_DATA_DIR=./data .venv/bin/rred -c config/config.yaml serve
           [--no-media]
     feed SUB [-s SORT] [-f rss|json]       Print a feed from the cache
          [--media links] [--reddit]
+    search QUERY [--sub SUB] [-s SORT]     Search Reddit posts live
     subs list                              List tracked subs
     subs add SUB [--sorts hot,new]         Track a sub on a schedule
              [--interval MIN]

@@ -59,6 +59,17 @@ Subs that are not in `subs` are fetched when first requested.
 | `expire_days` | `7` | Drop on-demand subs nobody requested for this long |
 | `max_new_per_hour` | `20` | Limit on newly requested subs |
 
+## `search`
+
+Live post search through `GET /api/search.json` and `rred search`.
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `enabled` | `true` | Allow live searches |
+| `ttl_min` | `15` | Answer identical searches from memory for this long |
+| `max_per_hour` | `60` | Live searches sent to Reddit per hour, across all clients |
+| `max_posts` | `25` | Results loaded per search, and the largest `limit`. Higher values scroll longer |
+
 ## `cache`
 
 | Key | Default | Description |

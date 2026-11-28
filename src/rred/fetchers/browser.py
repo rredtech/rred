@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import random
 import zlib
@@ -13,6 +14,7 @@ from patchright.async_api import BrowserContext, Page, Playwright, async_playwri
 from patchright.async_api import TimeoutError as PWTimeout
 
 from ..config import FetchConfig
+from ..parser import SEARCH_UNIT
 from .base import FetchError
 from .cookies import load_cookies
 
@@ -23,6 +25,15 @@ WINDOW_SIZES = [(1920, 1080), (1536, 864), (1440, 900), (1366, 768), (1680, 1050
 COLLECT_NEW_JS = """(known) => { const k = new Set(known);
   return Array.from(document.querySelectorAll('shreddit-post'))
     .filter(e => e.id && !k.has(e.id)).map(e => [e.id, e.outerHTML]); }"""
+COLLECT_SEARCH_JS = """(known) => { const k = new Set(known);
+  return Array.from(document.querySelectorAll(%s))
+    .map(e => [(e.querySelector('[id^="search-post-title-t3_"]') || {}).id, e.outerHTML])
+    .filter(([id]) => id && !k.has(id)); }""" % json.dumps(SEARCH_UNIT)
+# Per page kind: selector that marks loaded posts, collector script, and whether to capture the sub header.
+PAGE_KINDS = {
+    "listing": ("shreddit-post", COLLECT_NEW_JS, True),
+    "search": (SEARCH_UNIT, COLLECT_SEARCH_JS, False),
+}
 # Attribute-only copies of the subreddit header, page-data JSON and banner holder, for parse_subreddit().
 HEADER_JS = """() => {
   const parts = [];
@@ -79,6 +90,10 @@ class BrowserManager:
         w, h = WINDOW_SIZES[zlib.crc32(name.encode()) % len(WINDOW_SIZES)]
         profile = self.profiles_dir / name
         profile.mkdir(parents=True, exist_ok=True)
+        # Each process owns its profile dirs, so a lock here is stale; a recreated container (new hostname)
+        # would otherwise leave headed Chrome stuck on a "profile in use on another computer" dialog.
+        for lock in ("SingletonLock", "SingletonCookie", "SingletonSocket"):
+            (profile / lock).unlink(missing_ok=True)
         kwargs: dict = {
             "user_data_dir": str(profile),
             "headless": self.cfg.headless,
@@ -137,8 +152,10 @@ class BrowserManager:
         await asyncio.sleep(random.uniform(0.6, 1.6))
 
     async def load(self, name: str, url: str, max_posts: int,
-                   stop: Callable[[list[str]], bool] | None = None, **ctx_kwargs) -> tuple[str, str]:
-        """Open the listing and scroll until max_posts are loaded or the feed ends."""
+                   stop: Callable[[list[str]], bool] | None = None, kind: str = "listing",
+                   **ctx_kwargs) -> tuple[str, str]:
+        """Open a listing or search page and scroll until max_posts are loaded or the results end."""
+        ready, collect, with_header = PAGE_KINDS[kind]
         ctx = await self.context(name, **ctx_kwargs)
         timeout = self.cfg.page_timeout_s * 1000
         page = await self._new_page(name, ctx)
@@ -147,12 +164,12 @@ class BrowserManager:
             # The JS challenge page auto-submits and navigates; shreddit-app appears once the real page loads.
             try:
                 await page.wait_for_selector("shreddit-app", timeout=timeout)
-                await page.wait_for_selector("shreddit-post", timeout=4000)
+                await page.wait_for_selector(ready, timeout=4000)
             except PWTimeout:
                 return await page.content(), page.url
 
-            header = await page.evaluate(HEADER_JS)
-            posts: dict[str, str] = dict(await page.evaluate(COLLECT_NEW_JS, []))
+            header = await page.evaluate(HEADER_JS) if with_header else ""
+            posts: dict[str, str] = dict(await page.evaluate(collect, []))
             batch = list(posts)
             stalls = rounds = 0
             while (len(posts) < max_posts and stalls < 2 and rounds < max_posts
@@ -162,7 +179,7 @@ class BrowserManager:
                 # Only wait for the next batch once at the bottom; mid-page just keep scrolling.
                 at_bottom = await page.evaluate(NEAR_BOTTOM_JS)
                 for _ in range(16 if at_bottom else 1):
-                    new = await page.evaluate(COLLECT_NEW_JS, list(posts))
+                    new = await page.evaluate(collect, list(posts))
                     if new:
                         posts.update(new)
                         batch = [i for i, _ in new]
@@ -222,8 +239,8 @@ class BrowserStrategy:
         self._mtime = mtime  # only after a successful parse, so a broken file is retried
         return cookies
 
-    async def fetch(self, url: str, max_posts: int, stop=None) -> tuple[str, str]:
-        return await self.manager.load(self.name, url, max_posts, stop, cookies=await self._cookies())
+    async def fetch(self, url: str, max_posts: int, stop=None, kind: str = "listing") -> tuple[str, str]:
+        return await self.manager.load(self.name, url, max_posts, stop, kind=kind, cookies=await self._cookies())
 
     async def close(self) -> None:
         pass

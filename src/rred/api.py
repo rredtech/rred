@@ -6,6 +6,7 @@ import logging
 import re
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -13,11 +14,11 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__, compat
-from .feeds import to_json, to_rss
+from .feeds import post_dict, to_json, to_rss
 from .fetchers import FetchError, Gated
-from .models import SUB_RE, InvalidRequest, Post, SubInfo, parse_subs, sort_key
+from .models import SUB_RE, InvalidRequest, Post, SubInfo, parse_subs, search_params, sort_key
 from .scheduler import media_loop, prune_loop, scheduler_loop
-from .service import NotTracked, RateLimited, Service
+from .service import NotTracked, RateLimited, SearchDisabled, Service
 
 MEDIA_NAME = re.compile(r"^([0-9a-f]{64})(\.[a-z0-9]{2,5})?$")
 FORMATS = ("json", "rss")
@@ -138,6 +139,37 @@ def create_app(svc: Service, background: bool = True) -> FastAPI:
     @app.get("/stats", dependencies=[Depends(auth)])
     async def stats():
         return svc.store.stats()
+
+    @app.get("/api/search.json", dependencies=[Depends(auth)])
+    async def search(request: Request, q: str = "", sub: str | None = None, sort: str = "relevance",
+                     t: str | None = None, limit: int | None = Query(None, ge=1), media: str | None = None,
+                     nsfw: bool | None = None):
+        try:
+            query, sort, t = search_params(q, sort, t)
+            # A literal + in a query string arrives as a space.
+            subs = parse_subs("+".join(sub.split())) if sub else []
+        except InvalidRequest as e:
+            raise HTTPException(400, str(e)) from e
+        mode = media or cfg.media.mode
+        if mode not in ("local", "links"):
+            raise HTTPException(400, "media must be local or links")
+        limit = min(limit or cfg.search.max_posts, cfg.search.max_posts)
+        try:
+            posts, meta = await svc.search(query, subs, sort, t, limit, cfg.include_nsfw if nsfw is None else nsfw)
+        except SearchDisabled as e:
+            raise HTTPException(404, "search is disabled") from e
+        except RateLimited as e:
+            raise HTTPException(429, str(e)) from e
+        except Gated as e:
+            raise HTTPException(404, f"search unavailable (age-gated): {e}") from e
+        except FetchError as e:
+            raise HTTPException(502, f"search failed: {e}") from e
+        base = cfg.public_base_url or str(request.base_url)
+        return JSONResponse({
+            "query": query, "subreddit": "+".join(subs) or None, "sort": sort, "t": t,
+            "generated": datetime.now(timezone.utc).isoformat(), **meta,
+            "count": len(posts), "items": [post_dict(p, mode, base) for p in posts],
+        })
 
     # ---- native rred format: /api/r/{sub}.json|rss ----
 

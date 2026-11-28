@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from urllib.parse import urlencode
 
 SORTS = ("hot", "new", "top", "rising", "controversial")
+SEARCH_SORTS = ("relevance", "hot", "top", "new", "comments")
 TIMES = ("hour", "day", "week", "month", "year", "all")
+MAX_QUERY = 512
 SUB_RE = re.compile(r"^[A-Za-z0-9_]{2,21}$")
 BASE = "https://www.reddit.com"
 
@@ -34,6 +37,35 @@ def listing_url(sub: str, key: str) -> str:
     sort, t = split_sort_key(key)
     url = f"{BASE}/r/{sub}/{sort}/"
     return f"{url}?t={t}" if t else url
+
+
+def search_params(query: str, sort: str = "relevance", t: str | None = None) -> tuple[str, str, str | None]:
+    query = " ".join((query or "").split())
+    if not query or len(query) > MAX_QUERY:
+        raise InvalidRequest(f"query must be 1-{MAX_QUERY} characters")
+    sort = (sort or "relevance").lower()
+    if sort not in SEARCH_SORTS:
+        raise InvalidRequest(f"invalid sort {sort!r}")
+    t = t.lower() if t else None
+    if t and t not in TIMES:
+        raise InvalidRequest(f"invalid t {t!r}")
+    return query, sort, t
+
+
+def search_url(query: str, subs: list[str], sort: str = "relevance", t: str | None = None) -> str:
+    """Reddit post search. Several subs go through the subreddit: operator, since r/a+b/search finds nothing."""
+    params: dict[str, str] = {"q": query, "type": "posts"}
+    path = "/search/"
+    if len(subs) == 1:
+        path = f"/r/{subs[0]}/search/"
+        params["restrict_sr"] = "1"
+    elif subs:
+        params["q"] = f"{query} ({' OR '.join(f'subreddit:{s}' for s in subs)})"
+    if sort != "relevance":
+        params["sort"] = sort
+    if t:
+        params["t"] = t
+    return f"{BASE}{path}?{urlencode(params)}"
 
 
 def parse_subs(spec: str) -> list[str]:

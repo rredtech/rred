@@ -30,6 +30,12 @@ on_demand:
   expire_days: 7
   max_new_per_hour: 20
 
+search:
+  enabled: true
+  ttl_min: 15 # identical searches are answered from memory
+  max_per_hour: 60 # live searches sent to Reddit
+  max_posts: 25 # more posts means more scrolling, about 1 s each
+
 cache:
   retention_days: 14
   max_items_per_feed: 500

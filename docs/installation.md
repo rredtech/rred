@@ -1,8 +1,36 @@
 # Installation
 
+## Quick setup
+
+Requires Docker with Compose, or Podman. Run the script in an empty directory. It asks a few questions (port, API
+token, subreddits, storage, image compression, cookies), writes `docker-compose.yml` and `config/config.yaml` into
+that directory, then pulls the published images and starts them. Nothing else is downloaded:
+
+```sh
+mkdir rred && cd rred
+curl -fsSL https://raw.githubusercontent.com/rredtech/rred/main/setup.sh | bash
+```
+
+To read the script before running it:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/rredtech/rred/main/setup.sh
+less setup.sh
+bash setup.sh
+```
+
+It detects Podman, rootless Docker and SELinux and applies the settings described below. On arm64, where no
+prebuilt image exists, the compose file builds the image with Chromium instead. It refuses to touch a directory that
+already has a compose file it did not write. Re-run it in the same directory to change answers; the previous files
+are backed up. Options go after `bash -s --` when piping: `-y` accepts all defaults, `--no-start` only writes the
+files.
+
+Afterwards it is a normal Compose project: `docker compose logs -f rred`, and upgrade with
+`docker compose pull && docker compose up -d`.
+
 ## Docker
 
-Requires Docker with Compose, or Podman.
+To set things up by hand from a clone of this repository instead:
 
 ```sh
 $EDITOR config/config.yaml

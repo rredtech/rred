@@ -38,33 +38,39 @@ def store(settings) -> Store:
     st.close()
 
 
-class FakeStrategy:
-    """Serves the fixture listing for any URL; can be told to block or age-gate."""
+@pytest.fixture
+def search_html() -> str:
+    return (FIXTURES / "search.html").read_text()
 
-    def __init__(self, html: str, name: str = "browser"):
+
+class FakeStrategy:
+    """Serves the fixture listing (or search page) for any URL; can be told to block or age-gate."""
+
+    def __init__(self, html: str, name: str = "browser", search_html: str = ""):
         self.name = name
         self.html = html
+        self.search_html = search_html
         self.calls: list[str] = []
         self.mode = "ok"
 
     def available(self) -> bool:
         return True
 
-    async def fetch(self, url, max_posts, stop=None):
+    async def fetch(self, url, max_posts, stop=None, kind="listing"):
         self.calls.append(url)
         if self.mode == "blocked":
             raise Blocked(f"{self.name}: network_block")
         if self.mode == "gated":
             raise Gated(f"{self.name}: age gate")
-        return self.html, url
+        return (self.search_html if kind == "search" else self.html), url
 
     async def close(self):
         pass
 
 
 @pytest.fixture
-def fake_chain(settings, listing_html):
-    strat = FakeStrategy(listing_html)
+def fake_chain(settings, listing_html, search_html):
+    strat = FakeStrategy(listing_html, search_html=search_html)
     chain = FetchChain(settings, strategies=[strat])
     chain.fake = strat
     return chain

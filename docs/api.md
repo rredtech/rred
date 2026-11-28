@@ -11,6 +11,7 @@ your client supports it, since proxies may log the query string.
 |----------|-------------|
 | `GET /api/r/{sub}.json` / `.rss` | Feed (RSS 2.0 with every image in the item). `sub` may be a multi: `homelab+selfhosted` |
 | `GET /api/r/{sub}/{sort}.json` / `.rss` | Same, with the sort in the path |
+| `GET /api/search.json?q=` | Live Reddit post search. See [Search](#search) |
 | `GET /media/{sha256}.{ext}` | Cached media file (public, immutable) |
 | `GET /subs` | Tracked subs and per-feed fetch status |
 | `GET /stats` | Cache statistics |
@@ -38,6 +39,34 @@ If a fetch fails but older posts are cached, the cached posts are returned and t
 ```sh
 curl 'localhost:18765/api/r/homelab/top.json?t=week&limit=10'
 curl 'localhost:18765/api/r/homelab+selfhosted.rss'
+```
+
+## Search
+
+`GET /api/search.json` runs a live post search on reddit.com through the same browser and cookies as feeds.
+
+| Parameter | Values |
+|-----------|--------|
+| `q` | Search text (required, up to 512 characters) |
+| `sub` | Optional. One sub, or several as `homelab+selfhosted`. Without it, all of Reddit is searched |
+| `sort` | `relevance` (default), `hot`, `top`, `new`, `comments` |
+| `t` | `hour`, `day`, `week`, `month`, `year`, `all` |
+| `limit` | Number of items, up to `search.max_posts` |
+| `media`, `nsfw`, `key` | As for feeds |
+
+The response has the same `items` as a feed, plus `query`, `cached` and `stale`.
+
+- Search results carry the title, author, sub, score, comment count, date, a one-line preview and a thumbnail.
+  Posts that are also in the feed cache are returned with their full body and media, with the score and comment
+  count from the search.
+- Identical searches within `search.ttl_min` are answered from memory (`"cached": true`).
+- At most `search.max_per_hour` live searches go to Reddit per hour. Past that, new searches get `429`.
+- If a live search fails and an older result for the same search exists, it is returned with `"stale": true` and
+  the error under `error`. Otherwise the response is `502`.
+- Search failures do not put fetch strategies on cooldown, so feeds keep working when Reddit refuses search.
+
+```sh
+curl 'localhost:18765/api/search.json?q=docker+compose&sub=homelab+selfhosted&sort=new'
 ```
 
 ## Reddit-compatible endpoints

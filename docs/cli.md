@@ -37,6 +37,21 @@ Fetches a feed now and stores it.
 rred fetch homelab -s hot -s top:week -n 100
 ```
 
+### `search QUERY`
+
+Searches Reddit posts live and prints them as JSON. Uses the `search` limits and memory cache.
+
+| Option | Description |
+|--------|-------------|
+| `--sub SUB` | Limit to one sub, or several as `a+b` |
+| `-s`, `--sort SORT` | `relevance` (default), `hot`, `top`, `new`, `comments` |
+| `--t RANGE` | `hour`, `day`, `week`, `month`, `year`, `all` |
+| `-n`, `--limit N` | Number of results (default 25) |
+
+```sh
+rred search "docker compose" --sub homelab+selfhosted -s new
+```
+
 ### `feed SUB`
 
 Prints a feed from the cache without fetching.

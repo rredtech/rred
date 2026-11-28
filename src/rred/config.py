@@ -69,6 +69,16 @@ class CacheConfig(BaseModel):
     dedupe_reposts: bool = True
 
 
+class SearchConfig(BaseModel):
+    enabled: bool = True
+    # Identical searches within this window are answered from memory.
+    ttl_min: int = 15
+    # Live searches sent to Reddit per hour, across all clients.
+    max_per_hour: int = 60
+    # Each extra scroll costs about a second; search clients usually wait 10 to 30 s.
+    max_posts: int = 25
+
+
 class MediaConfig(BaseModel):
     mode: Literal["local", "links"] = "local"
     # Download Reddit's signed preview copy no wider than this (0 = full-size originals).
@@ -99,6 +109,7 @@ class Settings(BaseSettings):
     fetch: FetchConfig = FetchConfig()
     schedule: ScheduleConfig = ScheduleConfig()
     on_demand: OnDemandConfig = OnDemandConfig()
+    search: SearchConfig = SearchConfig()
     cache: CacheConfig = CacheConfig()
     media: MediaConfig = MediaConfig()
     subs: list[SubConfig] = []

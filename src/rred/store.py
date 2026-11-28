@@ -82,6 +82,12 @@ def now() -> int:
     return int(time.time())
 
 
+def _row_post(r: sqlite3.Row, media: list[Media]) -> Post:
+    post = Post(**{k: r[k] for k in _POST_COLS}, media=media)
+    post.nsfw, post.spoiler = bool(post.nsfw), bool(post.spoiler)
+    return post
+
+
 class Store:
     def __init__(self, path: Path | str):
         self.path = str(path)
@@ -189,8 +195,7 @@ class Store:
         ordered: list[Post] = []
         seen_keys: set[str] = set()
         for r in rows:
-            post = Post(**{k: r[k] for k in _POST_COLS}, media=media.get(r["id"], []))
-            post.nsfw, post.spoiler = bool(post.nsfw), bool(post.spoiler)
+            post = _row_post(r, media.get(r["id"], []))
             if dedupe_reposts:
                 keys = {m.sha256 for m in post.media if m.sha256 and m.kind == "image"}
                 if post.url and post.post_type == "link":
@@ -209,6 +214,15 @@ class Store:
             for p in page:
                 p.media = media.get(p.id, [])
         return page, start + limit < len(ordered)
+
+    def posts_by_ids(self, ids: list[str]) -> dict[str, Post]:
+        out: dict[str, Post] = {}
+        for i in range(0, len(ids), 500):
+            chunk = ids[i:i + 500]
+            rows = self.q(f"SELECT * FROM posts WHERE id IN ({','.join('?' * len(chunk))})", chunk)
+            media = self._media_for([r["id"] for r in rows])
+            out.update({r["id"]: _row_post(r, media.get(r["id"], [])) for r in rows})
+        return out
 
     def _media_for(self, ids: list[str]) -> dict[str, list[Media]]:
         out: dict[str, list[Media]] = {}

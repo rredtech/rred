@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections import defaultdict
+from collections import defaultdict, deque
+from dataclasses import replace
 
 from .config import Settings
 from .fetchers import FetchChain, FetchError
@@ -19,6 +20,13 @@ class NotTracked(Exception):
 
 class RateLimited(Exception):
     pass
+
+
+class SearchDisabled(Exception):
+    pass
+
+
+SEARCH_CACHE_SIZE = 256
 
 
 def pick_variant(variants: dict[int, str], max_width: int) -> str | None:
@@ -68,6 +76,9 @@ class Service:
         self.media = MediaDownloader(settings, self.store)
         self._locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self.media_wakeup = asyncio.Event()
+        self._search_cache: dict[tuple, tuple[int, list[Post]]] = {}
+        self._search_times: deque[int] = deque()
+        self._search_lock = asyncio.Lock()
         seed_config_subs(settings, self.store)
         self.media.backfill_dims()
 
@@ -162,6 +173,47 @@ class Service:
         if info:
             self.store.touch_request([sub])
         return info
+
+    async def search(self, query: str, subs: list[str], sort: str, t: str | None, limit: int,
+                     nsfw: bool) -> tuple[list[Post], dict]:
+        """Live Reddit search with a short memory cache. Returns posts and meta: cached, stale, error."""
+        cfg = self.cfg.search
+        if not cfg.enabled:
+            raise SearchDisabled()
+        key = (query.lower(), tuple(subs), sort, t)
+        meta: dict = {"cached": False, "stale": False}
+        async with self._search_lock:
+            hit = self._search_cache.get(key)
+            if hit and now() - hit[0] < cfg.ttl_min * 60:
+                meta["cached"] = True
+                posts = hit[1]
+            else:
+                try:
+                    posts = await self._live_search(key, query, subs, sort, t)
+                except (FetchError, RateLimited) as e:
+                    if not hit:
+                        raise
+                    meta.update(cached=True, stale=True, error=str(e))
+                    posts = hit[1]
+        posts = [p for p in posts if nsfw or not p.nsfw]
+        return posts[:limit], meta
+
+    async def _live_search(self, key: tuple, query: str, subs: list[str], sort: str, t: str | None) -> list[Post]:
+        cfg = self.cfg.search
+        while self._search_times and now() - self._search_times[0] >= 3600:
+            self._search_times.popleft()
+        if len(self._search_times) >= cfg.max_per_hour:
+            raise RateLimited("too many live searches this hour")
+        self._search_times.append(now())
+        res = await self.chain.search(query, subs, sort, t, cfg.max_posts)
+        # Search results lack body and full media; prefer the cached post with fresh counts when we have it.
+        stored = self.store.posts_by_ids([p.id for p in res.posts])
+        posts = [replace(stored[p.id], score=p.score, comments=p.comments) if p.id in stored else p
+                 for p in res.posts]
+        if len(self._search_cache) >= SEARCH_CACHE_SIZE:
+            self._search_cache.pop(min(self._search_cache, key=lambda k: self._search_cache[k][0]))
+        self._search_cache[key] = (now(), posts)
+        return posts
 
     async def close(self) -> None:
         await self.chain.close()
