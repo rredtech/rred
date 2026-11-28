@@ -1,7 +1,9 @@
 # HTTP API
 
 Base URL: `http://<host>:18765`. When `api_token` is set, feed endpoints need `?key=<token>` or
-`Authorization: Bearer <token>`. `/healthz` and `/media` are always public.
+`Authorization: Bearer <token>`. `/healthz` and `/media` are always public, but without the token
+`/healthz` returns only `{"ok": true}`. `?key=` is masked in the access log; still prefer the header where
+your client supports it, since proxies may log the query string.
 
 ## Native API
 
@@ -12,7 +14,7 @@ Base URL: `http://<host>:18765`. When `api_token` is set, feed endpoints need `?
 | `GET /media/{sha256}.{ext}` | Cached media file (public, immutable) |
 | `GET /subs` | Tracked subs and per-feed fetch status |
 | `GET /stats` | Cache statistics |
-| `GET /healthz` | Health and the last result of each fetch strategy |
+| `GET /healthz` | Health and the last result of each fetch strategy (details need the token when one is set) |
 
 ### Query parameters
 

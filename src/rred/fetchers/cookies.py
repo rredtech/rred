@@ -8,6 +8,13 @@ from pathlib import Path
 _SAMESITE = {"lax": "Lax", "strict": "Strict", "none": "None", "no_restriction": "None"}
 
 
+def _num(v) -> float:
+    try:
+        return float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def normalize_cookie(c: dict) -> dict | None:
     name, value = c.get("name"), c.get("value")
     domain = c.get("domain") or ""
@@ -21,9 +28,9 @@ def normalize_cookie(c: dict) -> dict | None:
         "secure": bool(c.get("secure", True)),
         "httpOnly": bool(c.get("httpOnly", False)),
     }
-    exp = c.get("expires", c.get("expirationDate"))
-    if exp and float(exp) > 0:
-        out["expires"] = float(exp)
+    exp = _num(c.get("expires", c.get("expirationDate")))
+    if exp > 0:
+        out["expires"] = exp
     ss = _SAMESITE.get(str(c.get("sameSite", "")).lower())
     if ss:
         out["sameSite"] = ss
@@ -50,7 +57,7 @@ def load_cookies(path: Path) -> list[dict]:
             domain, _, path_, secure, expires, name, value = parts[:7]
             raw.append({
                 "domain": domain, "path": path_, "secure": secure.upper() == "TRUE",
-                "expires": int(expires or 0), "name": name, "value": value.strip(),
+                "expires": _num(expires), "name": name, "value": value.strip(),
                 "httpOnly": http_only,
             })
     return [c for c in (normalize_cookie(r) for r in raw) if c]

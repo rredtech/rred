@@ -153,9 +153,10 @@ class BrowserManager:
 
             header = await page.evaluate(HEADER_JS)
             posts: dict[str, str] = dict(await page.evaluate(COLLECT_NEW_JS, []))
+            batch = list(posts)
             stalls = rounds = 0
             while (len(posts) < max_posts and stalls < 2 and rounds < max_posts
-                   and not (stop and stop(list(posts)))):
+                   and not (stop and batch and stop(batch))):
                 rounds += 1
                 await self._human_scroll(page)
                 # Only wait for the next batch once at the bottom; mid-page just keep scrolling.
@@ -164,6 +165,7 @@ class BrowserManager:
                     new = await page.evaluate(COLLECT_NEW_JS, list(posts))
                     if new:
                         posts.update(new)
+                        batch = [i for i, _ in new]
                         stalls = 0
                         break
                     await asyncio.sleep(0.5)
@@ -215,9 +217,10 @@ class BrowserStrategy:
         mtime = self.cookies_path.stat().st_mtime
         if mtime == self._mtime:
             return None
-        self._mtime = mtime
         log.info("loading cookies from %s", self.cookies_path)
-        return load_cookies(self.cookies_path)
+        cookies = load_cookies(self.cookies_path)
+        self._mtime = mtime  # only after a successful parse, so a broken file is retried
+        return cookies
 
     async def fetch(self, url: str, max_posts: int, stop=None) -> tuple[str, str]:
         return await self.manager.load(self.name, url, max_posts, stop, cookies=await self._cookies())

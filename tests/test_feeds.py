@@ -40,3 +40,13 @@ def test_rss_is_valid_and_has_media(store, posts):
     assert "1080.mp4" in video.summary
     text = next(e for e in parsed.entries if e.id == "t3_txt004")
     assert "<b>world</b>" in text.summary
+
+
+def test_control_chars_stripped_from_xml(posts):
+    import xml.etree.ElementTree as ET
+
+    from rred import compat
+
+    posts[0].title = "bad\x0b\x1ftitle"
+    ET.fromstring(to_rss(["testsub"], "hot", posts, "links", "http://h/", "http://h/self"))
+    ET.fromstring(compat.atom(["testsub"], "hot", posts, "links", "http://h/", "http://h/self"))

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html
+import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import format_datetime
@@ -11,6 +12,12 @@ MEDIA_NS = "http://search.yahoo.com/mrss/"
 ATOM_NS = "http://www.w3.org/2005/Atom"
 ET.register_namespace("media", MEDIA_NS)
 ET.register_namespace("atom", ATOM_NS)
+# C0 control characters are illegal in XML 1.0; UTF-8 never uses these bytes inside multibyte sequences.
+XML_ILLEGAL = re.compile(rb"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def xml_safe(body: bytes) -> bytes:
+    return XML_ILLEGAL.sub(b"", body)
 
 
 def media_url(m: Media, mode: str, base_url: str) -> str:
@@ -154,4 +161,4 @@ def to_rss(subs: list[str], sort: str, posts: list[Post], mode: str, base_url: s
                 if m.mime:
                     attrs["type"] = m.mime
             ET.SubElement(it, f"{{{MEDIA_NS}}}{tag}", attrs)
-    return ET.tostring(rss, encoding="utf-8", xml_declaration=True)
+    return xml_safe(ET.tostring(rss, encoding="utf-8", xml_declaration=True))

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import logging
 import re
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -20,6 +21,18 @@ from .service import NotTracked, RateLimited, Service
 
 MEDIA_NAME = re.compile(r"^([0-9a-f]{64})(\.[a-z0-9]{2,5})?$")
 FORMATS = ("json", "rss")
+KEY_PARAM = re.compile(r"([?&]key=)[^&\s]*")
+
+
+class RedactKey(logging.Filter):
+    """Masks ?key=<token> in uvicorn access log lines."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple) and len(record.args) >= 3 and isinstance(record.args[2], str):
+            args = list(record.args)
+            args[2] = KEY_PARAM.sub(r"\1***", args[2])
+            record.args = tuple(args)
+        return True
 
 
 class FeedGZip:
@@ -52,6 +65,9 @@ def create_app(svc: Service, background: bool = True) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        access = logging.getLogger("uvicorn.access")
+        if not any(isinstance(f, RedactKey) for f in access.filters):
+            access.addFilter(RedactKey())
         stop = asyncio.Event()
         tasks = []
         if background:
@@ -66,13 +82,17 @@ def create_app(svc: Service, background: bool = True) -> FastAPI:
     app = FastAPI(title="rred", version=__version__, lifespan=lifespan)
     app.add_middleware(FeedGZip)
 
-    def auth(request: Request) -> None:
+    def authorized(request: Request) -> bool:
         if not cfg.api_token:
-            return
+            return True
         header = request.headers.get("authorization", "")
         token = header.removeprefix("Bearer ").strip() if header.startswith("Bearer ") else None
         token = token or request.query_params.get("key") or ""
-        if not hmac.compare_digest(token, cfg.api_token):
+        # Bytes, because compare_digest rejects non-ASCII str.
+        return hmac.compare_digest(token.encode(), cfg.api_token.encode())
+
+    def auth(request: Request) -> None:
+        if not authorized(request):
             raise HTTPException(401, "invalid or missing api token")
 
     async def load(request: Request, sub: str, sort: str, t: str | None, limit: int | None,
@@ -102,7 +122,9 @@ def create_app(svc: Service, background: bool = True) -> FastAPI:
         return FeedResult(subs, key, posts, meta, mode, cfg.public_base_url or str(request.base_url), info)
 
     @app.get("/healthz")
-    async def healthz():
+    async def healthz(request: Request):
+        if not authorized(request):
+            return {"ok": True}
         return {"ok": True, "version": __version__, "strategies": svc.chain.status,
                 "subs": len(svc.store.list_subs())}
 

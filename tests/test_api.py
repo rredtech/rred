@@ -84,7 +84,29 @@ def test_api_token(settings, fake_chain):
         assert c.get("/api/r/testsub.json").status_code == 401
         assert c.get("/api/r/testsub.json?key=s3cret").status_code == 200
         assert c.get("/subs", headers={"Authorization": "Bearer s3cret"}).status_code == 200
-        assert c.get("/healthz").status_code == 200
+        assert c.get("/api/r/testsub.json?key=%C5%BC").status_code == 401
+        assert c.get("/healthz").json() == {"ok": True}
+        assert "strategies" in c.get("/healthz?key=s3cret").json()
+
+
+def test_access_log_redacts_key():
+    import logging
+
+    from rred.api import RedactKey
+
+    rec = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                            ("1.2.3.4", "GET", "/r/a.rss?limit=5&key=s3cret&x=1", "1.1", 200), None)
+    RedactKey().filter(rec)
+    assert "s3cret" not in rec.getMessage() and "key=***&x=1" in rec.getMessage()
+
+
+def test_failed_on_demand_counts_toward_rate_limit(client, svc):
+    svc.cfg.on_demand.max_new_per_hour = 2
+    svc.chain.fake.mode = "gated"
+    assert client.get("/api/r/nope1.json").status_code == 404
+    assert client.get("/api/r/nope2.json").status_code == 404
+    assert client.get("/api/r/nope3.json").status_code == 429
+    assert len(svc.chain.fake.calls) == 2
 
 
 def test_on_demand_disabled(settings, fake_chain):

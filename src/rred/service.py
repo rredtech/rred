@@ -118,14 +118,14 @@ class Service:
                 if not info:
                     raise NotTracked(sub)
                 return
-            if info is None and self.store.count_new_on_demand(now() - 3600) >= od.max_new_per_hour:
-                raise RateLimited("too many new on-demand subreddits this hour")
             fails = state.get("fail_count") or 0
             if fails and now() - (state.get("last_attempt") or 0) < min(60 * 2 ** fails, 3600):
                 if last_ok:
                     meta["stale"].append(sub)
                     return
                 raise FetchError(state.get("last_error") or "recent fetch failed")
+            if info is None and self.store.count_new_on_demand(now() - 3600) >= od.max_new_per_hour:
+                raise RateLimited("too many new on-demand subreddits this hour")
             try:
                 await self._refresh(sub, key, "background")
             except FetchError as e:

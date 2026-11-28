@@ -143,6 +143,13 @@ class MediaDownloader:
             sha = h.hexdigest()
             ext = EXT.get(mime, "")
             dest = self.file_path(sha, ext)
+            existing = self.store.media_by_sha(sha)
+            if existing is not None and (self.root / existing["path"]).exists():
+                # Already cached, possibly re-encoded by rred-compress; just link this URL to it.
+                os.unlink(tmp)
+                self.store.add_media(url, sha, existing["path"], existing["mime"], existing["ext"],
+                                     existing["bytes"])
+                return
             if dest.exists():
                 os.unlink(tmp)
             else:

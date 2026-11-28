@@ -1,3 +1,6 @@
+import os
+import time
+
 from rred.prune import prune
 
 
@@ -61,6 +64,32 @@ def test_untracked_sub_items_removed_and_stray_files_swept(settings, store, post
     stray = settings.media_dir / "zz" / "stray.jpg"
     stray.parent.mkdir(parents=True)
     stray.write_bytes(b"1")
+    fresh = settings.media_dir / "zz" / "fresh.jpg"
+    fresh.write_bytes(b"1")
+    os.utime(stray, (0, 0))
     res = prune(settings, store)
     assert res["orphan_feed_items"] == 6
-    assert res["stray_files"] == 1 and not stray.exists()
+    assert res["stray_files"] == 1 and not stray.exists() and fresh.exists()
+
+
+def test_compressed_original_kept_for_sidecar(settings, store, posts):
+    path = _with_media(settings, store, posts, ts=int(time.time()))
+    store.conn.execute("UPDATE media SET path='../media-compressed/ab/' || sha256 || '.webp'")
+    os.utime(path, (0, 0))
+    prune(settings, store)
+    assert path.exists()
+
+
+def test_evicted_media_not_redownloaded(settings, store, posts):
+    path = _with_media(settings, store, posts, ts=int(time.time()))
+    settings.media.max_total_gb = 50 / 1024**3
+    prune(settings, store)
+    assert not path.exists()
+    assert posts[0].media[0].url not in [u for u, _ in store.pending_media(("image",), 10**12)]
+
+
+def test_orphan_feed_state_pruned(settings, store):
+    store.record_fetch("ghost", "hot", False, None, 0, "gated")
+    assert prune(settings, store)["orphan_feeds"] == 0
+    store.conn.execute("UPDATE feeds SET last_attempt = last_attempt - 7200")
+    assert prune(settings, store)["orphan_feeds"] == 1

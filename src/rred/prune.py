@@ -34,6 +34,10 @@ def prune(settings: Settings, store: Store, dry_run: bool = False) -> dict:
             # Items of subs removed from config/CLI.
             counts["orphan_feed_items"] = c.execute(
                 "DELETE FROM feed_items WHERE sub NOT IN (SELECT name FROM subs)").rowcount
+            # Fetch state of untracked names (failed on-demand requests), kept an hour for backoff and rate limits.
+            counts["orphan_feeds"] = c.execute(
+                "DELETE FROM feeds WHERE sub NOT IN (SELECT name FROM subs) AND COALESCE(last_attempt, 0) < ?",
+                (ts - 3600,)).rowcount
             counts["sub_info"] = c.execute(
                 "DELETE FROM sub_info WHERE name NOT IN (SELECT name FROM subs)").rowcount
             counts["old_feed_items"] = c.execute("DELETE FROM feed_items WHERE seen_at < ?", (cutoff,)).rowcount
@@ -100,16 +104,22 @@ def prune(settings: Settings, store: Store, dry_run: bool = False) -> dict:
 
 def _sweep_stray(store: Store, root: Path) -> int:
     """Delete files on disk unknown to the DB (e.g. interrupted downloads)."""
-    known = {r["path"] for r in store.q("SELECT path FROM media")}
+    rows = store.q("SELECT sha256, path FROM media")
+    known = {r["path"] for r in rows}
+    # Originals of rows rred-compress repointed; it retires them itself after its grace period.
+    compressed = {r["sha256"] for r in rows if r["path"].startswith("../")}
     removed = 0
     for dirpath, _, files in os.walk(root):
         for name in files:
             p = Path(dirpath) / name
             rel = str(p.relative_to(root))
-            in_tmp = rel.startswith("tmp" + os.sep)
-            if in_tmp and now() - p.stat().st_mtime < 3600:
+            try:
+                # Recent files may be a download that is not recorded yet.
+                if now() - p.stat().st_mtime < 3600:
+                    continue
+            except FileNotFoundError:
                 continue
-            if in_tmp or rel not in known:
+            if rel.startswith("tmp" + os.sep) or (rel not in known and name.split(".")[0] not in compressed):
                 p.unlink(missing_ok=True)
                 removed += 1
     return removed

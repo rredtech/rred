@@ -101,7 +101,9 @@ class Store:
                     self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
 
     def close(self) -> None:
-        self.conn.close()
+        # Waits for a prune running in a worker thread to release the connection.
+        with self.lock:
+            self.conn.close()
 
     @contextmanager
     def tx(self) -> Iterator[sqlite3.Connection]:
@@ -234,7 +236,8 @@ class Store:
             f"SELECT pm.url, MAX(pm.fetch_url) AS fetch_url FROM post_media pm "
             f"LEFT JOIN media_urls mu ON mu.url = pm.url "
             f"WHERE pm.sha256 IS NULL AND pm.kind IN ({marks}) "
-            f"AND (mu.url IS NULL OR (mu.sha256 IS NULL AND mu.failed_at < ?)) GROUP BY pm.url LIMIT ?",
+            f"AND (mu.url IS NULL OR (mu.sha256 IS NULL AND mu.failed_at < ? AND mu.error IS NOT 'evicted')) "
+            f"GROUP BY pm.url LIMIT ?",
             (*kinds, retry_before, limit),
         )
         return [(r["url"], r["fetch_url"] or r["url"]) for r in rows]
@@ -243,7 +246,7 @@ class Store:
         rows = self.q(
             "SELECT DISTINCT si.icon_url FROM sub_info si LEFT JOIN media_urls mu ON mu.url = si.icon_url "
             "WHERE si.icon_url IS NOT NULL AND si.icon_sha IS NULL "
-            "AND (mu.url IS NULL OR (mu.sha256 IS NULL AND mu.failed_at < ?))",
+            "AND (mu.url IS NULL OR (mu.sha256 IS NULL AND mu.failed_at < ? AND mu.error IS NOT 'evicted'))",
             (retry_before,),
         )
         return [(r["icon_url"], r["icon_url"]) for r in rows]
@@ -370,7 +373,12 @@ class Store:
             c.executemany("UPDATE subs SET last_request=? WHERE name=?", [(now(), s) for s in subs])
 
     def count_new_on_demand(self, since: int) -> int:
-        return self.q("SELECT COUNT(*) n FROM subs WHERE scheduled=0 AND created>=?", (since,))[0]["n"]
+        """New on-demand subs since `since`, including untracked names whose fetch failed."""
+        return self.q(
+            "SELECT COUNT(*) n FROM (SELECT name FROM subs WHERE scheduled=0 AND created>=? "
+            "UNION SELECT sub FROM feeds WHERE last_attempt>=? AND sub NOT IN (SELECT name FROM subs))",
+            (since, since),
+        )[0]["n"]
 
     def feed_state(self, sub: str, sort: str) -> dict | None:
         rows = self.q("SELECT * FROM feeds WHERE sub=? AND sort=?", (sub, sort))

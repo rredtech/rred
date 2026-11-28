@@ -139,3 +139,15 @@ def test_image_size_sniffing(tmp_path):
     assert image_size(gif) == (320, 200)
     assert image_size(webp) == (1920, 1080)
     assert image_size(tmp_path / "missing.jpg") is None
+
+
+def test_scheduler_backoff_never_shorter_than_interval(settings, fake_chain):
+    from rred.scheduler import is_due
+    from rred.store import now
+
+    settings.schedule.max_backoff_min = 60
+    svc = Service(settings, store=Store(settings.db_path), chain=fake_chain)
+    sub = {"name": "slow", "interval_min": 240}
+    svc.store.record_fetch("slow", "hot", False, None, 0, "x")
+    svc.store.conn.execute("UPDATE feeds SET last_attempt=?", (now() - 120 * 60,))
+    assert not is_due(svc, sub, "hot")

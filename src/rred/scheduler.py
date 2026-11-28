@@ -28,7 +28,7 @@ def is_due(svc: Service, sub: dict, key: str) -> bool:
     jitter = zlib.crc32(f"{sub['name']}:{key}".encode()) % max(cfg.jitter_s, 1)
     wait = sub["interval_min"] * 60 + jitter
     if state["fail_count"]:
-        wait = min(wait * 2 ** (state["fail_count"] - 1), cfg.max_backoff_min * 60)
+        wait = max(wait, min(wait * 2 ** (state["fail_count"] - 1), cfg.max_backoff_min * 60))
     return now() - state["last_attempt"] >= wait
 
 
@@ -72,7 +72,7 @@ async def media_loop(svc: Service, stop: asyncio.Event) -> None:
 async def prune_loop(svc: Service, stop: asyncio.Event) -> None:
     while not stop.is_set():
         try:
-            prune(svc.cfg, svc.store)
+            await asyncio.to_thread(prune, svc.cfg, svc.store)
         except Exception:  # noqa: BLE001
             log.exception("prune failed")
         await _sleep(stop, svc.cfg.schedule.prune_interval_min * 60)

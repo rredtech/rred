@@ -7,7 +7,7 @@ import re
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
-from .feeds import media_url
+from .feeds import media_url, xml_safe
 from .models import BASE, Media, Post, SubInfo, split_sort_key
 
 FEED_TITLES = {
@@ -313,4 +313,4 @@ def atom(subs: list[str], key: str, posts: list[Post], mode: str, base: str, sel
         ]
         parts.append("".join(entry))
     parts.append("</feed>")
-    return "".join(parts).encode("utf-8")
+    return xml_safe("".join(parts).encode("utf-8"))
